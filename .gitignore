@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+predictions/
+maps/
+evaluation*.json
+*.tif
+!models/*.pt
