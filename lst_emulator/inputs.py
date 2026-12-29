@@ -92,7 +92,7 @@ def static_fields(static: np.ndarray, names: List[str]) -> np.ndarray:
 
 
 def to_values(q: np.ndarray, lo: float, hi: float) -> np.ndarray:
-    """Values of 8-bit codes, with the decoder's formula."""
+    """Values of 8-bit codes, with the formula of the dataset."""
     v = (lo + q.astype(np.float32) * np.float32((hi - lo) / 254)).astype(np.float32)
     v[q == 255] = np.nan
     return v

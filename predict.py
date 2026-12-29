@@ -34,7 +34,7 @@ import numpy as np
 
 from lst_emulator.inputs import History, InputBuilder
 from lst_emulator.model import load_model
-from lst_emulator.release import ReleaseTile, find_tiles, import_decoder
+from lst_emulator.release import ReleaseTile, find_tiles
 from lst_emulator.run import pick_device, predict_frame
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -82,8 +82,6 @@ def main() -> None:
     ap.add_argument("--hours", nargs="*", type=int, default=None,
                     help="hours of the day, CET (default: all daytime hours)")
     ap.add_argument("--out", default="predictions")
-    ap.add_argument("--decoder", default=None,
-                    help="folder of sfc.py (default <release>/_tools)")
     ap.add_argument("--device", default=None, help="cuda or cpu")
     ap.add_argument("--no-amp", action="store_true", help="full precision on the GPU")
     ap.add_argument("--edge", type=int, default=None,
@@ -100,11 +98,10 @@ def main() -> None:
     model, cfg = load_model(path, device)
     edge = cfg.get("edge", 32) if a.edge is None else max(a.edge, 0)
 
-    sfc = import_decoder(a.release, a.decoder)
     tiles = find_tiles(a.release, [a.town])
     os.makedirs(a.out, exist_ok=True)
     for town, tile in tiles:
-        t = ReleaseTile(a.release, town, tile, sfc, elev_min=cfg.get("elev_min", 5.0))
+        t = ReleaseTile(a.release, town, tile, elev_min=cfg.get("elev_min", 5.0))
         ib = InputBuilder(t, cfg)
         bands = ib.needed_bands()
         static_ok = np.isfinite(t.static).all(0)

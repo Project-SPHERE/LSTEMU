@@ -10,13 +10,13 @@ columns, so the test pixels are new locations.
   python evaluate.py --release <release> --towns Ptuj Celje
   python evaluate.py --release <release> --models models/standalone.pt
 
-The test frames are drawn over all tiles of the release folder in a fixed
-order, so keep all 13 tiles there, also when evaluating only some towns.
-The results of the paper are in paper_evaluation.json.
+The test frames are always drawn over all 13 tiles, so a town gets the same
+frames when it is evaluated alone, and only the evaluated towns have to be
+downloaded, with all 12 monthly archives. The results of the paper are in
+paper_evaluation.json.
 
-Decoding the hourly bands takes most of the time: about 10 to 15 minutes per
-tile on a 16-core computer, about 3 hours for all 13 tiles. A GPU is used
-when available.
+Reading the hourly fields takes most of the time. It is faster when the
+monthly archives are unpacked. A GPU is used when available.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ import numpy as np
 from lst_emulator.inputs import BANDS_LABELS, History, InputBuilder
 from lst_emulator.metrics import Stats, test_mask
 from lst_emulator.model import load_model
-from lst_emulator.release import ReleaseTile, find_tiles, import_decoder
+from lst_emulator.release import ReleaseTile, find_tiles
 from lst_emulator.run import pick_device, predict_frame
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,8 +45,6 @@ def main() -> None:
     ap.add_argument("--release", required=True, help="folder of the released data")
     ap.add_argument("--models", nargs="+", default=DEFAULT_MODELS)
     ap.add_argument("--towns", nargs="*", default=None, help="default: all 13")
-    ap.add_argument("--decoder", default=None, help="folder of sfc.py "
-                    "(default <release>/_tools)")
     ap.add_argument("--device", default=None, help="cuda or cpu (default: cuda if available)")
     ap.add_argument("--no-amp", action="store_true",
                     help="full precision on the GPU (the paper used mixed precision)")
@@ -70,13 +68,12 @@ def main() -> None:
     print(f"device {device}{' with mixed precision' if amp else ''}, models "
           + ", ".join(n for n, _, _ in models))
 
-    sfc = import_decoder(a.release, a.decoder)
     all_tiles = find_tiles(a.release)
     # the frame subset is drawn over all tiles in order, as in training
     rng = np.random.default_rng(frame_seed)
     subsets = {}
     for town, tile in all_tiles:
-        t = ReleaseTile(a.release, town, tile, sfc, read_static=False)
+        t = ReleaseTile(a.release, town, tile, read_static=False)
         subsets[t.name] = set(np.where(rng.random(t.n) < data_frac)[0].tolist())
     todo = find_tiles(a.release, a.towns)
 
@@ -85,7 +82,7 @@ def main() -> None:
     t_start = time.time()
     for town, tile in todo:
         t0 = time.time()
-        t = ReleaseTile(a.release, town, tile, sfc)
+        t = ReleaseTile(a.release, town, tile)
         builders = [InputBuilder(t, cfg) for _, _, cfg in models]
         bands = list(dict.fromkeys(list(BANDS_LABELS)
                                    + [b for ib in builders for b in ib.needed_bands()]

@@ -1,6 +1,6 @@
 # LSTEMU
 
-This implementation is supplementary material for the paper *Physics-Informed Deep Learning Emulation of High-Resolution Urban Land Surface Temperature* by Marko Bizjak, Niko Lukač, Jihui Yuan and Andreas Holzinger (University of Maribor, Osaka Metropolitan University, BOKU University Vienna), under review.
+This implementation is supplementary material for the paper *Physics-Informed Deep Learning Emulation of High-Resolution Urban Land Surface Temperature* by Marko Bizjak, Niko Lukač, Jihui Yuan and Andreas Holzinger (University of Maribor, Osaka Metropolitan University, BOKU University Vienna, TU Graz), under review.
 
 **Version: 1.0**
 
@@ -10,6 +10,8 @@ Deep learning emulator of the hourly land surface temperature (LST) at 1 m, trai
 
 - **Residual formulation.** The output heads predict LST as an anomaly from the air temperature, LST = T_a + ΔT, and L_in as a correction to its sky component, L_in = L_sky + ΔL.
 - **Irradiance history.** The irradiance summed over the earlier hours of the day and that of the previous hour carry the memory of the heat stored in the materials.
+
+The released models were trained on all daylight hours without the energy-balance loss, which is investigated separately in the paper.
 
 Two models are released.
 
@@ -36,13 +38,24 @@ python predict.py --release <dir> --town <Town> --days <days> [options]
 
 ## Inputs
 
-The emulator runs on the simulated data of the paper, available at [dataset link]. Keep the layout of the data record.
+The emulator runs on the simulated data of the paper, the dataset [SimulationFactory V1.0](https://huggingface.co/datasets/Project-SPHERE/SimulationFactory_v1.0) on Hugging Face. Keep its folder layout.
 
 ```
-<dir>/_tools/sfc.py                     decoder of the .sfc files
-<dir>/<Town>/<x>_<y>/static.tif         static fields of the tile
-<dir>/<Town>/<x>_<y>/days_000-030.sfc   hourly results and station weather, one file per month
+<dir>/<Town>/static.tif                 static fields of the tile
+<dir>/<Town>/<Town>_<x>_<y>_inputs.zip  hourly weather and daily leaf area index
+<dir>/<Town>/days_000-030.tar.xz        hourly fields of the simulator, one archive per month
 ...
+```
+
+- **`standalone`** needs only `static.tif` and `*_inputs.zip` of the town, about 30 MB.
+- **`reference`** also needs the archives of the months to be predicted, 2.5 to 3.5 GB per town for the whole year.
+
+The archives do not have to be unpacked. Reading is faster if they are, with the unpacked folder `days_000-030/` next to the archive or in its place.
+
+The files of one town can be downloaded with the Hugging Face command line tool (`pip install huggingface_hub`), here for the standalone model in Ptuj.
+
+```bash
+hf download Project-SPHERE/SimulationFactory_v1.0 Ptuj/static.tif Ptuj/Ptuj_567_142_inputs.zip --repo-type dataset --local-dir <dir>
 ```
 
 The towns are Celje, Domzale, Kamnik, Koper, Kranj, Ljubljana, Maribor, Murska_Sobota, Nova_Gorica, Novo_mesto, Ptuj, Slovenska_Bistrica and Vrhnika, with one tile each.
@@ -58,7 +71,7 @@ python predict.py --release <dir> --town Maribor --days 195 --hours 14
 python predict.py --release <dir> --town Ptuj --model reference --days 181-187
 ```
 
-The first command writes the standalone map of Maribor for 15 July at 14 h, `predictions/Maribor_549_157_d195_h14_standalone.tif`. The second writes the reference maps of every daylight hour in the first week of July in Ptuj. The network needs about 12 ms per map on an RTX 4090 and a few seconds on a CPU. The reference model also decodes the hourly fields of the simulator, which takes about half a minute per month on a computer with several cores.
+The first command writes the standalone map of Maribor for 15 July at 14 h, `predictions/Maribor_549_157_d195_h14_standalone.tif`. The second writes the reference maps of every daylight hour in the first week of July in Ptuj. The network needs about 12 ms per map on an RTX 4090 and a few seconds on a CPU. The reference model also reads the hourly fields of the simulator, which can take a few minutes per month when the archives are not unpacked.
 
 ## Evaluation
 
@@ -66,7 +79,7 @@ The first command writes the standalone map of Maribor for 15 July at 14 h, `pre
 python evaluate.py --release <dir>
 ```
 
-This evaluates both models on the test strips of the paper, the eastern 15 % of the columns of a fixed random 10 % of the daylight hours (5,319 frames), and writes the results, also per town, to `evaluation.json`. The models were trained on the western 70 % of the columns of all daylight hours, so the test pixels are new locations. Keep all 13 tiles in `<dir>`, since the test hours are drawn over all of them. With a GPU and 16 cores the evaluation takes about 3 hours, mostly for decoding. The results of the paper are in `paper_evaluation.json`.
+This evaluates both models on the test strips of the paper, the eastern 15 % of the columns of a fixed random 10 % of the daylight hours (5,319 frames), and writes the results, also per town, to `evaluation.json`. The models were trained on the western 70 % of the columns of all daylight hours, so the test pixels are new locations. It needs all 12 monthly archives of each evaluated town. `--towns Ptuj` evaluates a single town on the same hours as in the paper. With a GPU, evaluating all 13 towns takes about 2 to 3 hours from the packed archives, mostly for reading. The results of the paper are in `paper_evaluation.json`.
 
 | Model | RMSE LST | R² LST | RMSE L_in |
 |---|---|---|---|
@@ -93,4 +106,4 @@ The authors acknowledge financial support from the Slovenian Research and Innova
 
 ## Licence
 
-The code and the trained models are licensed under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) (`LICENSE`). You may use, modify and share them for any noncommercial purpose, including research and teaching, provided you keep the `Required Notice` line of `LICENSE` and cite the paper above. Commercial use needs the authors' permission. The simulated data are not part of this repository and keep the licence stated in their data record.
+The code and the trained models are licensed under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) (`LICENSE`). You may use, modify and share them for any noncommercial purpose, including research and teaching, provided you keep the `Required Notice` line of `LICENSE` and cite the paper above. Commercial use needs the authors' permission. The simulated data are not part of this repository and keep the licence stated in the dataset.
